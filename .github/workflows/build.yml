@@ -1,12 +1,4 @@
 name: Build Web APK
-on: हूँ जो सीधे HTML को APK में बदल देगा। इसमें आपको अलग से Gradle फ़ाइलों की चिंता नहीं करनी पड़ेगी।
-
-पूरा टेक्स्ट मिटाकर यह कोड कॉपी करके पेस्ट करें और "Commit changes" दबा दें:
-
-```yaml
-name: Build Web APK
-on:```yaml
-name: Build Web APK
 on:
   push:
     branches: [ "main" ]
@@ -22,6 +14,7 @@ jobs:
         with:
           node-version: '18'
 
+      
       - name: Build APK via Cordova
         run: |
           npm install -g cordova
