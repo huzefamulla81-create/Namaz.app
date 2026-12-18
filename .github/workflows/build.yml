@@ -6,6 +6,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,13 +17,6 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
-
-      - name: Check index.html
-        run: |
-          if [ ! -f index.html ]; then
-            echo "ERROR: index.html not found in repository root"
-            exit 1
-          fi
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -36,40 +32,86 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK Packages
+      - name: Install Android SDK
         run: |
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
           yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Install Cordova
         run: npm install -g cordova@12.0.0
 
-      - name: Create Namaz Pro Project
+      - name: Extract App ZIP
+        shell: bash
+        run: |
+          set -e
+
+          mkdir -p extracted
+
+          if [ -f "namaz-app-main.zip" ]; then
+            unzip -q namaz-app-main.zip -d extracted
+          fi
+
+          if [ -f "index.html" ]; then
+            SOURCE_DIR="."
+          else
+            INDEX_FILE=$(find extracted -type f -name index.html \
+              -not -path '*/node_modules/*' \
+              -print -quit)
+
+            if [ -z "$INDEX_FILE" ]; then
+              echo "ERROR: ZIP ke andar index.html nahi mili."
+              exit 1
+            fi
+
+            SOURCE_DIR=$(dirname "$INDEX_FILE")
+          fi
+
+          echo "SOURCE_DIR=$SOURCE_DIR" >> "$GITHUB_ENV"
+          echo "App source found: $SOURCE_DIR"
+
+      - name: Create Namaz Pro
         run: |
           cordova create cordova-app com.namazpro.app "Namaz Pro"
 
-      - name: Copy Website Files
+      - name: Copy App and Audio Files
         run: |
           mkdir -p cordova-app/www
-          cp index.html cordova-app/www/index.html
+
+          rsync -a \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='node_modules' \
+            --exclude='platforms' \
+            --exclude='plugins' \
+            "$SOURCE_DIR/" cordova-app/www/
+
+          for file in azan.mp3 azan_fajr.mp3; do
+            if [ -f "$file" ]; then
+              cp "$file" cordova-app/www/
+            fi
+          done
+
           test -s cordova-app/www/index.html
+
+          echo "App files copied successfully."
+          ls -lah cordova-app/www
 
       - name: Add Android Platform
         working-directory: cordova-app
         run: cordova platform add android@13.0.0
 
-      - name: Build Namaz Pro APK
+      - name: Build APK
         working-directory: cordova-app
         run: cordova build android --debug
 
-      - name: Verify APK
+      - name: Check APK
         run: |
           APK="cordova-app/platforms/android/app/build/outputs/apk/debug/app-debug.apk"
           if [ ! -s "$APK" ]; then
-            echo "APK file not generated!"
+            echo "APK NOT FOUND"
             exit 1
           fi
-          echo "Namaz Pro APK generated successfully!"
+          ls -lh "$APK"
 
       - name: Upload Namaz Pro APK
         uses: actions/upload-artifact@v4
@@ -78,3 +120,4 @@ jobs:
           path: cordova-app/platforms/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+
