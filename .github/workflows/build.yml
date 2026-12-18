@@ -1,4 +1,12 @@
-name: Build Android APK
+name: Build Web APK
+on: हूँ जो सीधे HTML को APK में बदल देगा। इसमें आपको अलग से Gradle फ़ाइलों की चिंता नहीं करनी पड़ेगी।
+
+पूरा टेक्स्ट मिटाकर यह कोड कॉपी करके पेस्ट करें और "Commit changes" दबा दें:
+
+```yaml
+name: Build Web APK
+on:```yaml
+name: Build Web APK
 on:
   push:
     branches: [ "main" ]
@@ -6,14 +14,19 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v3
-      - name: Setup Java
-        uses: actions/setup-java@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
         with:
-          java-version: '17'
-          distribution: 'temurin'
-      - name: Make gradlew executable
-        run: chmod +x gradlew
-      - name: Build APK
-        run: ./gradlew assembleDebug
+          node-version: '18'
+
+      - name: Build APK via Cordova
+        run: |
+          npm install -g cordova
+          cordova create myApp com.namazapp.app NamazApp
+          cd myApp
+          cordova platform add android
+          cp ../index.html www/index.html
+          cordova build android --release
