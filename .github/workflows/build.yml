@@ -1,25 +1,80 @@
-name: Build Web APK
+name: Build Namaz Pro APK
+
 on:
+  workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches:
+      - main
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v3
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Check index.html
+        run: |
+          if [ ! -f index.html ]; then
+            echo "ERROR: index.html not found in repository root"
+            exit 1
+          fi
 
       - name: Setup Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '20'
 
-      
-      - name: Build APK via Cordova
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK Packages
         run: |
-          npm install -g cordova
-          cordova create myApp com.namazapp.app NamazApp
-          cd myApp
-          cordova platform add android
-          cp ../index.html www/index.html
-          cordova build android --release
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          yes | sdkmanager --licenses
+
+      - name: Install Cordova
+        run: npm install -g cordova@12.0.0
+
+      - name: Create Namaz Pro Project
+        run: |
+          cordova create cordova-app com.namazpro.app "Namaz Pro"
+
+      - name: Copy Website Files
+        run: |
+          mkdir -p cordova-app/www
+          cp index.html cordova-app/www/index.html
+          test -s cordova-app/www/index.html
+
+      - name: Add Android Platform
+        working-directory: cordova-app
+        run: cordova platform add android@13.0.0
+
+      - name: Build Namaz Pro APK
+        working-directory: cordova-app
+        run: cordova build android --debug
+
+      - name: Verify APK
+        run: |
+          APK="cordova-app/platforms/android/app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -s "$APK" ]; then
+            echo "APK file not generated!"
+            exit 1
+          fi
+          echo "Namaz Pro APK generated successfully!"
+
+      - name: Upload Namaz Pro APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Namaz-Pro-APK
+          path: cordova-app/platforms/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
